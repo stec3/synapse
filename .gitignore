@@ -1,0 +1,20 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Prisma
+/server/generated/prisma
+server/prisma/dev.db
+server/prisma/dev.db-journal
+
+# Vite
+.vite/
+client/.vite/
+
+# Logs
+npm-debug.log*
+*.log
+
+# OS
+.DS_Store
