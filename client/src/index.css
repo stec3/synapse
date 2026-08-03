@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-surface text-ink antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+}
+
+@layer components {
+  /* Le colonne scorrono in orizzontale su schermi stretti senza che la barra
+     di scorrimento della pagina si muova: è il comportamento di Trello. */
+  .board-scroller {
+    @apply flex gap-4 overflow-x-auto pb-4;
+    scrollbar-width: thin;
+  }
+}
+
+/* Mentre si trascina, il cursore deve dire cosa sta succedendo ovunque sulla
+   pagina, non solo sopra la card. */
+body.dragging,
+body.dragging * {
+  cursor: grabbing !important;
+}

@@ -1,13 +1,131 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Synapse - schema del database.
+//
+// Cinque livelli, dall'alto in basso:
+//   User        chi si registra
+//   Workspace   uno spazio condiviso da piu' persone
+//   Membership  il legame tra i due, che porta con se' il ruolo
+//   Board       una bacheca dentro un workspace
+//   List/Card   le colonne e le schede della bacheca
+//
+// Il ruolo sta su Membership e non su User perche' la stessa persona puo'
+// essere proprietaria del proprio workspace e semplice lettrice in quello di
+// qualcun altro: il ruolo descrive una relazione, non una persona.
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
+// prisma-client-js e non prisma-client: il generatore nuovo di Prisma 7 emette
+// TypeScript, e questo server e' JavaScript puro (CommonJS). Il generatore
+// classico emette JS gia' pronto da richiedere con require().
 generator client {
-  provider = "prisma-client"
+  provider = "prisma-client-js"
   output   = "../generated/prisma"
 }
 
+// In Prisma 7 l'URL di connessione non sta piu' qui: vive in prisma.config.ts
+// per le migrazioni e nell'adapter passato a PrismaClient per le query.
 datasource db {
   provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  // Mai la password: solo il suo hash. Se il database finisce nelle mani
+  // sbagliate, le password degli utenti non devono essere leggibili.
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  memberships Membership[]
+  invitesSent Invitation[] @relation("InvitedBy")
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  members     Membership[]
+  boards      Board[]
+  invitations Invitation[]
+}
+
+model Membership {
+  id   String @id @default(cuid())
+  // owner | admin | member | viewer — vedi lib/roles.js per cosa puo' fare
+  // ognuno. Stringa e non enum perche' SQLite non ha un tipo enum nativo.
+  role String
+
+  userId      String
+  workspaceId String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  // Una persona sola non puo' avere due ruoli nello stesso workspace: il
+  // vincolo lo impone il database, non un controllo nel codice che qualcuno
+  // prima o poi dimentichera' di scrivere.
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model Invitation {
+  id    String @id @default(cuid())
+  email String
+  role  String
+  // Il token e' il segreto che sta nel link d'invito: chi ce l'ha puo'
+  // accettare, quindi e' unico e si consuma al primo uso.
+  token String @unique
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  invitedById String
+  invitedBy   User   @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  acceptedAt DateTime?
+
+  @@index([workspaceId])
+}
+
+model Board {
+  id        String   @id @default(cuid())
+  title     String
+  createdAt DateTime @default(now())
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  lists List[]
+
+  @@index([workspaceId])
+}
+
+model List {
+  id       String @id @default(cuid())
+  title    String
+  position Int
+
+  boardId String
+  board   Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  cards   Card[]
+
+  // onDelete: Cascade - cancellare una board cancella le sue liste, e ogni
+  // lista le sue card. Senza, resterebbero righe orfane che nessuna schermata
+  // mostra piu' e che il database continua a portarsi dietro per sempre.
+  @@index([boardId])
+}
+
+model Card {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  position    Int
+  createdAt   DateTime @default(now())
+
+  listId String
+  list   List   @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@index([listId])
 }

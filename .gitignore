@@ -4,13 +4,21 @@ node_modules/
 !.env.example
 
 # Prisma
+# Il client generato non si versiona: lo ricrea "prisma generate" dallo schema.
 /server/generated/prisma
+# Il database sta in server/dev.db e non in server/prisma/: Prisma risolve
+# "file:./dev.db" rispetto alla cartella da cui parte il processo, non rispetto
+# allo schema. Le due righe sotto sono quelle che servono davvero.
+server/dev.db
+server/dev.db-journal
 server/prisma/dev.db
 server/prisma/dev.db-journal
 
 # Vite
 .vite/
 client/.vite/
+client/dist/
+*.tsbuildinfo
 
 # Logs
 npm-debug.log*
