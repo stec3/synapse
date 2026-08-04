@@ -4,6 +4,7 @@ const prisma = require('../db');
 const { HttpError, requireUser, requirePermission } = require('../lib/auth');
 const { fromList, fromCard, fromBodyList, fromBodyBoard } = require('../lib/resolve');
 const { broadcast } = require('../lib/realtime');
+const { record } = require('../lib/activity');
 const validate = require('../lib/validate');
 
 const router = express.Router();
@@ -26,6 +27,13 @@ router.post('/lists', fromBodyBoard, requirePermission('content:write'), async (
 
     const payload = { ...list, cards: [] };
     broadcast(boardId, 'list:created', payload, req.user.id);
+    await record({
+        workspaceId: req.workspaceId,
+        actorId: req.user.id,
+        action: 'list:created',
+        targetTitle: title,
+        boardId,
+    });
     res.status(201).json(payload);
 });
 
@@ -52,6 +60,13 @@ router.delete('/lists/:id', fromList, requirePermission('content:write'), async 
     ]);
 
     broadcast(list.boardId, 'list:deleted', { id: list.id }, req.user.id);
+    await record({
+        workspaceId: req.workspaceId,
+        actorId: req.user.id,
+        action: 'list:deleted',
+        targetTitle: list.title,
+        boardId: list.boardId,
+    });
     res.status(204).end();
 });
 
@@ -69,6 +84,15 @@ router.post('/cards', fromBodyList, requirePermission('content:write'), async (r
     });
 
     broadcast(list.boardId, 'card:created', card, req.user.id);
+    await record({
+        workspaceId: req.workspaceId,
+        actorId: req.user.id,
+        action: 'card:created',
+        targetTitle: title,
+        detail: list.title,
+        boardId: list.boardId,
+        cardId: card.id,
+    });
     res.status(201).json(card);
 });
 
@@ -135,6 +159,15 @@ router.patch('/cards/:id/move', fromCard, requirePermission('content:write'), as
         { id: card.id, fromListId: card.listId, listId: targetListId, position: targetPosition },
         req.user.id,
     );
+    await record({
+        workspaceId: req.workspaceId,
+        actorId: req.user.id,
+        action: 'card:moved',
+        targetTitle: card.title,
+        detail: targetList.title,
+        boardId: card.list.boardId,
+        cardId: card.id,
+    });
     res.json({ ok: true });
 });
 
@@ -150,6 +183,13 @@ router.delete('/cards/:id', fromCard, requirePermission('content:write'), async 
     ]);
 
     broadcast(card.list.boardId, 'card:deleted', { id: card.id, listId: card.listId }, req.user.id);
+    await record({
+        workspaceId: req.workspaceId,
+        actorId: req.user.id,
+        action: 'card:deleted',
+        targetTitle: card.title,
+        boardId: card.list.boardId,
+    });
     res.status(204).end();
 });
 

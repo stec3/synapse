@@ -11,6 +11,10 @@ export default defineConfig({
     // tra sviluppo e produzione, dove il server serve anche il client.
     proxy: {
       '/api': 'http://localhost:4000',
+      // ws: true fa passare anche l'handshake di upgrade. Senza, la richiesta
+      // verrebbe inoltrata come una normale GET e la connessione in tempo
+      // reale non si aprirebbe mai in sviluppo.
+      '/ws': { target: 'ws://localhost:4000', ws: true },
     },
   },
 });

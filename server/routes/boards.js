@@ -4,6 +4,7 @@ const prisma = require('../db');
 const { requireUser, requirePermission } = require('../lib/auth');
 const { fromBoard } = require('../lib/resolve');
 const { broadcast } = require('../lib/realtime');
+const { record } = require('../lib/activity');
 const validate = require('../lib/validate');
 
 const router = express.Router();
@@ -33,6 +34,14 @@ router.post('/', requirePermission('board:create'), async (req, res) => {
             ] },
         },
         include: withContent,
+    });
+
+    await record({
+        workspaceId: req.workspaceId,
+        actorId: req.user.id,
+        action: 'board:created',
+        targetTitle: title,
+        boardId: board.id,
     });
 
     res.status(201).json(board);

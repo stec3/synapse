@@ -1,0 +1,16 @@
+services:
+  synapse:
+    build: .
+    ports:
+      - '4000:4000'
+    environment:
+      # Senza segreto in produzione il server si rifiuta di partire, invece di
+      # firmare i token con una stringa che chiunque legga il codice conosce.
+      JWT_SECRET: ${JWT_SECRET:?serve un JWT_SECRET, anche solo per provare}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:4000}
+    volumes:
+      - synapse-data:/data
+    restart: unless-stopped
+
+volumes:
+  synapse-data:

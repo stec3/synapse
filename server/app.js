@@ -36,6 +36,8 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/workspaces', require('./routes/workspaces'));
 app.use('/api/invitations', require('./routes/invitations'));
 app.use('/api/boards', require('./routes/boards'));
+app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api', require('./routes/comments'));
 app.use('/api', require('./routes/content'));
 
 // In produzione il client compilato viene servito da qui: un solo processo, un

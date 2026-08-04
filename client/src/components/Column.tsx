@@ -7,19 +7,22 @@ import { CardItem } from './CardItem';
 
 interface Props {
   list: List;
+  /** Un viewer vede la board ma non la tocca: niente pulsanti, niente rinomina. */
+  canWrite: boolean;
   onAddCard: (listId: string, title: string) => void;
   onRenameList: (id: string, title: string) => void;
   onDeleteList: (id: string) => void;
-  onRenameCard: (id: string, title: string) => void;
+  onOpenCard: (id: string) => void;
   onDeleteCard: (id: string) => void;
 }
 
 export function Column({
   list,
+  canWrite,
   onAddCard,
   onRenameList,
   onDeleteList,
-  onRenameCard,
+  onOpenCard,
   onDeleteCard,
 }: Props) {
   const [isAdding, setIsAdding] = useState(false);
@@ -51,7 +54,7 @@ export function Column({
   return (
     <section
       ref={setNodeRef}
-      className={`flex w-72 shrink-0 flex-col rounded-xl bg-slate-200/70 p-3 transition ${
+      className={`flex w-72 shrink-0 flex-col rounded-xl bg-slate-200/70 p-3 transition dark:bg-slate-800/60 ${
         isOver ? 'ring-2 ring-slate-400' : ''
       }`}
     >
@@ -72,19 +75,25 @@ export function Column({
             className="flex-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-sm font-semibold"
           />
         ) : (
-          <button onClick={() => setIsRenaming(true)} className="flex-1 text-left text-sm font-semibold">
+          <button
+            onClick={() => canWrite && setIsRenaming(true)}
+            disabled={!canWrite}
+            className="flex-1 cursor-default text-left text-sm font-semibold"
+          >
             {list.title}
             <span className="ml-2 font-normal text-slate-500">{list.cards.length}</span>
           </button>
         )}
 
-        <button
-          onClick={() => onDeleteList(list.id)}
-          aria-label={`Elimina la lista ${list.title}`}
-          className="text-slate-400 hover:text-red-500"
-        >
-          <Trash2 size={15} />
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => onDeleteList(list.id)}
+            aria-label={`Elimina la lista ${list.title}`}
+            className="text-slate-400 hover:text-red-500"
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
       </header>
 
       {/* SortableContext dice a dnd-kit quali elementi sono riordinabili e in
@@ -93,12 +102,18 @@ export function Column({
       <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex min-h-[8px] flex-col gap-2">
           {list.cards.map((card) => (
-            <CardItem key={card.id} card={card} onRename={onRenameCard} onDelete={onDeleteCard} />
+            <CardItem
+              key={card.id}
+              card={card}
+              canWrite={canWrite}
+              onOpen={onOpenCard}
+              onDelete={onDeleteCard}
+            />
           ))}
         </ul>
       </SortableContext>
 
-      {isAdding ? (
+      {!canWrite ? null : isAdding ? (
         <div className="mt-2">
           <textarea
             autoFocus
@@ -123,7 +138,7 @@ export function Column({
           <div className="mt-1 flex items-center gap-2">
             <button
               onClick={submitCard}
-              className="rounded-md bg-slate-800 px-2.5 py-1 text-sm text-white hover:bg-slate-700"
+              className="rounded-md bg-slate-800 px-2.5 py-1 text-sm text-white hover:bg-slate-700 dark:bg-slate-700"
             >
               Aggiungi
             </button>
@@ -142,7 +157,7 @@ export function Column({
       ) : (
         <button
           onClick={() => setIsAdding(true)}
-          className="mt-2 flex items-center gap-1.5 rounded-md px-1 py-1.5 text-sm text-slate-600 hover:bg-slate-300/60"
+          className="mt-2 flex items-center gap-1.5 rounded-md px-1 py-1.5 text-sm text-slate-600 hover:bg-slate-300/60 dark:hover:bg-slate-700/60"
         >
           <Plus size={16} /> Aggiungi una card
         </button>

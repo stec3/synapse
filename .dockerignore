@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+**/dist
+**/generated
+*.db
+*.db-journal
+.git
+.github
+.claude
+.env
+.env.*
+npm-debug.log*
+*.log
+.DS_Store

@@ -1,6 +1,8 @@
 const { WebSocketServer } = require('ws');
 const jwt = require('jsonwebtoken');
-const cookie = require('cookie');
+// In cookie 2.x la funzione si chiama parseCookie: il vecchio cookie.parse non
+// esiste piu' e chiamarlo faceva cadere il processo al primo handshake.
+const { parseCookie } = require('cookie');
 
 const prisma = require('../db');
 const { COOKIE_NAME } = require('./auth');
@@ -34,10 +36,41 @@ function leave(socket) {
     const room = rooms.get(socket.boardId);
     if (!room) return;
 
+    const boardId = socket.boardId;
     room.delete(socket);
     // Le stanze vuote si rimuovono, altrimenti la mappa cresce per sempre con
     // una voce per ogni board mai aperta dall'avvio del server.
-    if (room.size === 0) rooms.delete(socket.boardId);
+    if (room.size === 0) rooms.delete(boardId);
+    else announcePresence(boardId);
+}
+
+/**
+ * Chi sta guardando questa board, adesso.
+ *
+ * Si conta per persona e non per connessione: chi ha la stessa board aperta in
+ * tre schede e' una persona sola, e vederla comparire tre volte nell'elenco
+ * sarebbe solo confusione.
+ */
+function presence(boardId) {
+    const room = rooms.get(boardId);
+    if (!room) return [];
+
+    const persone = new Map();
+    for (const socket of room) {
+        if (socket.userId) persone.set(socket.userId, { id: socket.userId, name: socket.userName });
+    }
+    return [...persone.values()];
+}
+
+/** Manda a tutta la stanza l'elenco aggiornato di chi c'e'. */
+function announcePresence(boardId) {
+    const room = rooms.get(boardId);
+    if (!room) return;
+
+    const message = JSON.stringify({ event: 'presence', payload: presence(boardId) });
+    for (const socket of room) {
+        if (socket.readyState === 1) socket.send(message);
+    }
 }
 
 /**
@@ -59,14 +92,24 @@ function broadcast(boardId, event, payload, exceptUserId = null) {
     }
 }
 
-async function userCanSeeBoard(userId, boardId) {
+/**
+ * Se questa persona puo' guardare questa board, e come si chiama.
+ *
+ * Il nome si prende qui e non alla stretta di mano perche' e' qui che serve,
+ * per l'elenco dei presenti: una connessione che non guarda nessuna board non
+ * ha bisogno di essere nominata.
+ */
+async function resolveWatcher(userId, boardId) {
     const board = await prisma.board.findUnique({ where: { id: boardId } });
-    if (!board) return false;
+    if (!board) return null;
 
     const membership = await prisma.membership.findUnique({
         where: { userId_workspaceId: { userId, workspaceId: board.workspaceId } },
     });
-    return Boolean(membership);
+    if (!membership) return null;
+
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+    return { name: user?.name ?? 'Sconosciuto' };
 }
 
 function attach(server) {
@@ -74,27 +117,32 @@ function attach(server) {
     // porta dell'API, cosi' non c'e' un secondo indirizzo da configurare.
     const wss = new WebSocketServer({ noServer: true });
 
+    // Tutto il gestore sta dentro un try: 'upgrade' non e' una richiesta
+    // Express, quindi nessun middleware di errore lo protegge e un'eccezione
+    // qui dentro fa cadere il processo intero. Una stretta di mano andata male
+    // deve chiudere quella connessione, non il server.
     server.on('upgrade', (request, socket, head) => {
-        if (!request.url.startsWith('/ws')) return socket.destroy();
-
-        // L'autenticazione passa dallo stesso cookie dell'API: una connessione
-        // WebSocket aperta senza controlli sarebbe una porta di servizio che
-        // scavalca tutti i permessi delle rotte HTTP.
-        const cookies = cookie.parse(request.headers.cookie || '');
-        const token = cookies[COOKIE_NAME];
-        if (!token) return socket.destroy();
-
-        let userId;
         try {
-            userId = jwt.verify(token, SECRET).sub;
-        } catch {
-            return socket.destroy();
-        }
+            if (!request.url.startsWith('/ws')) return socket.destroy();
 
-        wss.handleUpgrade(request, socket, head, (ws) => {
-            ws.userId = userId;
-            wss.emit('connection', ws);
-        });
+            // L'autenticazione passa dallo stesso cookie dell'API: una
+            // connessione WebSocket aperta senza controlli sarebbe una porta di
+            // servizio che scavalca tutti i permessi delle rotte HTTP.
+            const cookies = parseCookie(request.headers.cookie || '');
+            const token = cookies[COOKIE_NAME];
+            if (!token) return socket.destroy();
+
+            const { sub: userId } = jwt.verify(token, SECRET);
+
+            wss.handleUpgrade(request, socket, head, (ws) => {
+                ws.userId = userId;
+                wss.emit('connection', ws);
+            });
+        } catch {
+            // Token scaduto, manomesso, o qualunque altro guaio: si chiude
+            // questa connessione e il server resta in piedi.
+            socket.destroy();
+        }
     });
 
     wss.on('connection', (socket) => {
@@ -110,12 +158,19 @@ function attach(server) {
                 // Il permesso si ricontrolla qui: senza, chiunque abbia un
                 // account potrebbe mettersi in ascolto della board di un altro
                 // workspace conoscendone l'id.
-                if (!(await userCanSeeBoard(socket.userId, message.boardId))) {
+                const watcher = await resolveWatcher(socket.userId, message.boardId);
+                if (!watcher) {
                     return socket.send(JSON.stringify({ event: 'error', payload: 'Accesso negato.' }));
                 }
+
                 leave(socket);
+                socket.userName = watcher.name;
                 join(message.boardId, socket);
+
                 socket.send(JSON.stringify({ event: 'watching', payload: message.boardId }));
+                // L'annuncio va a tutta la stanza, compreso chi e' appena
+                // entrato: e' cosi' che il nuovo arrivato scopre chi c'era gia'.
+                announcePresence(message.boardId);
             }
         });
 

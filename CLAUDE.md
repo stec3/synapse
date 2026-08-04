@@ -2,7 +2,7 @@
 
 Progetto di Stefano Carta. Il contesto a lungo termine (stato, decisioni, prossimi passi) vive nel vault Obsidian "Claude Brain":
 
-`20 Progetti/Freelance/Synapse.md` *(percorso relativo al vault; quello assoluto è definito nel `CLAUDE.md` globale della macchina e non va scritto nei repo pubblici)*
+`20 Progetti/Personali/Synapse.md` *(percorso relativo al vault; quello assoluto è definito nel `CLAUDE.md` globale della macchina e non va scritto nei repo pubblici)*
 
 A inizio sessione leggi quella nota per il contesto; a fine sessione aggiornala e scrivi una nota di diario in `30 Sessioni/` del vault. La copia in `../synapse-reference` è solo consultazione: non modificarla.
 

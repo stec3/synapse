@@ -92,7 +92,10 @@ function requireUser(req, res, next) {
 function requirePermission(permission) {
     return async (req, res, next) => {
         try {
-            const workspaceId = req.params.workspaceId || req.body.workspaceId || req.workspaceId;
+            // req.body?. e non req.body.: una GET non ha corpo, quindi in
+            // Express 5 req.body resta undefined e leggerlo direttamente
+            // fa cadere ogni rotta che risolve il workspace da una risorsa.
+            const workspaceId = req.params.workspaceId || req.body?.workspaceId || req.workspaceId;
             if (!workspaceId) throw new HttpError(400, 'Manca workspaceId.');
 
             const membership = await prisma.membership.findUnique({

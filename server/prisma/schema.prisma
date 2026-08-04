@@ -34,8 +34,11 @@ model User {
   passwordHash String
   createdAt    DateTime @default(now())
 
-  memberships Membership[]
-  invitesSent Invitation[] @relation("InvitedBy")
+  memberships   Membership[]
+  invitesSent   Invitation[]   @relation("InvitedBy")
+  comments      Comment[]
+  activities    Activity[]
+  notifications Notification[]
 }
 
 model Workspace {
@@ -46,6 +49,7 @@ model Workspace {
   members     Membership[]
   boards      Board[]
   invitations Invitation[]
+  activities  Activity[]
 }
 
 model Membership {
@@ -127,5 +131,75 @@ model Card {
   listId String
   list   List   @relation(fields: [listId], references: [id], onDelete: Cascade)
 
+  comments Comment[]
+
   @@index([listId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  body      String
+  createdAt DateTime @default(now())
+
+  cardId String
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([cardId])
+}
+
+// Che cosa e' successo, in ordine di tempo.
+//
+// L'attivita' e' scritta in tabella e non ricostruita dagli altri dati: le
+// modifiche cancellano lo stato precedente, quindi una card spostata e poi
+// eliminata non lascerebbe traccia di essere mai esistita. Il registro e'
+// l'unico posto dove la storia sopravvive al presente.
+model Activity {
+  id String @id @default(cuid())
+  // 'card:created', 'card:moved', 'list:deleted', 'member:joined'...
+  action String
+  // Il titolo si copia qui invece di essere letto dalla risorsa: la riga deve
+  // restare leggibile anche dopo che la card e' stata cancellata.
+  targetTitle String
+  // Contesto libero: la lista d'arrivo di uno spostamento, il ruolo assegnato.
+  detail String @default("")
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  actorId String
+  actor   User   @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  // Facoltativi: servono a rendere cliccabile la riga quando la risorsa esiste
+  // ancora. Nessuna relazione, perche' devono sopravvivere alla cancellazione.
+  boardId String?
+  cardId  String?
+
+  createdAt DateTime @default(now())
+
+  notifications Notification[]
+
+  @@index([workspaceId, createdAt])
+}
+
+// Una notifica e' una attivita' indirizzata a qualcuno.
+//
+// Senza servizio di posta vivono dentro l'app: il destinatario le vede quando
+// apre Synapse. Sono righe separate dall'attivita' perche' la stessa cosa
+// successa puo' riguardare cinque persone e ognuna la legge per conto suo.
+model Notification {
+  id     String    @id @default(cuid())
+  readAt DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  activityId String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, readAt])
 }

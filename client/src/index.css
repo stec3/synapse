@@ -4,8 +4,15 @@
 
 @layer base {
   body {
-    @apply bg-surface text-ink antialiased;
+    @apply bg-surface text-ink antialiased dark:bg-slate-950 dark:text-slate-100;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  /* Dice al browser di disegnare in scuro anche quello che non controlliamo:
+     barre di scorrimento, caselle di testo, menù a tendina nativi. Senza,
+     restano bianchi e stonano con tutto il resto. */
+  html.dark {
+    color-scheme: dark;
   }
 }
 

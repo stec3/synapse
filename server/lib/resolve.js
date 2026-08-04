@@ -50,6 +50,14 @@ const fromCard = resolver(async (id) => {
     return card && { workspaceId: card.list.board.workspaceId, resource: card };
 }, 'Card non trovata.');
 
+const fromComment = resolver(async (id) => {
+    const comment = await prisma.comment.findUnique({
+        where: { id },
+        include: { card: { include: { list: { include: { board: true } } } } },
+    });
+    return comment && { workspaceId: comment.card.list.board.workspaceId, resource: comment };
+}, 'Commento non trovato.');
+
 /** Come fromList, ma legge l'id dal corpo invece che dal percorso. */
 async function fromBodyList(req, res, next) {
     try {
@@ -84,4 +92,4 @@ async function fromBodyBoard(req, res, next) {
     }
 }
 
-module.exports = { fromBoard, fromList, fromCard, fromBodyList, fromBodyBoard };
+module.exports = { fromBoard, fromList, fromCard, fromComment, fromBodyList, fromBodyBoard };

@@ -4,6 +4,7 @@ const express = require('express');
 const prisma = require('../db');
 const { HttpError, requireUser, requirePermission } = require('../lib/auth');
 const { canAssignRole, ROLES } = require('../lib/roles');
+const { record } = require('../lib/activity');
 const validate = require('../lib/validate');
 
 const router = express.Router();
@@ -79,6 +80,18 @@ router.delete('/:workspaceId', requirePermission('workspace:delete'), async (req
     res.status(204).end();
 });
 
+// GET /api/workspaces/:workspaceId/activity — cosa e' successo, dal piu' recente.
+router.get('/:workspaceId/activity', requirePermission('workspace:read'), async (req, res) => {
+    res.json(await prisma.activity.findMany({
+        where: { workspaceId: req.workspaceId },
+        include: { actor: { select: { id: true, name: true } } },
+        orderBy: { createdAt: 'desc' },
+        // Un tetto c'e' sempre: senza, il giorno che il workspace ha
+        // centomila righe questa rotta le manda tutte al browser.
+        take: 60,
+    }));
+});
+
 /* -------------------------------------------------------------------------
  * Membri
  * ---------------------------------------------------------------------- */
@@ -104,7 +117,24 @@ router.patch('/:workspaceId/members/:userId', requirePermission('member:role'), 
         throw new HttpError(403, 'Non puoi modificare un membro di grado pari o superiore al tuo.');
     }
 
-    res.json(await prisma.membership.update({ where: { id: target.id }, data: { role } }));
+    const aggiornata = await prisma.membership.update({ where: { id: target.id }, data: { role } });
+
+    const persona = await prisma.user.findUnique({
+        where: { id: target.userId },
+        select: { name: true },
+    });
+    // Il cambio di ruolo cambia cosa la persona puo' fare: e' la notifica piu'
+    // utile di tutte, perche' altrimenti se ne accorge sbattendo contro un 403.
+    await record({
+        workspaceId: req.workspaceId,
+        actorId: req.user.id,
+        action: 'member:role',
+        targetTitle: persona.name,
+        detail: role,
+        notify: [target.userId],
+    });
+
+    res.json(aggiornata);
 });
 
 router.delete('/:workspaceId/members/:userId', requirePermission('member:remove'), async (req, res) => {

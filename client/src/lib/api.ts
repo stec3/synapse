@@ -1,4 +1,20 @@
-import type { Board, Card, List } from '../types';
+import type {
+  Activity,
+  Board,
+  BoardSummary,
+  Card,
+  CardDetail,
+  Comment,
+  Invitation,
+  InvitationPreview,
+  List,
+  Member,
+  Notification,
+  Role,
+  User,
+  Workspace,
+  WorkspaceDetail,
+} from '../types';
 
 /**
  * Un solo punto di contatto con il server.
@@ -11,6 +27,10 @@ import type { Board, Card, List } from '../types';
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json' },
+    // Il cookie di sessione è httpOnly: il JavaScript non può leggerlo né
+    // allegarlo a mano. Senza questa riga il browser non lo manda affatto e
+    // ogni chiamata torna 401, anche subito dopo un accesso riuscito.
+    credentials: 'include',
     ...options,
   });
 
@@ -23,7 +43,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       .then((body: { error?: string }) => body.error)
       .catch(() => null);
 
-    throw new Error(message ?? `Errore ${response.status} su ${path}`);
+    const error = new Error(message ?? `Errore ${response.status} su ${path}`) as Error & {
+      status: number;
+    };
+    // Lo stato serve a chi chiama: un 401 non è un guasto da mostrare in rosso,
+    // è "devi accedere", e si tratta rimandando alla pagina di accesso.
+    error.status = response.status;
+    throw error;
   }
 
   // 204 No Content non ha corpo: chiamare .json() qui lancerebbe un errore.
@@ -33,10 +59,78 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  getBoard: () => request<Board>('/board'),
+  // --- Sessione ----------------------------------------------------------
+
+  register: (data: { name: string; email: string; password: string }) =>
+    request<User>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+
+  login: (data: { email: string; password: string }) =>
+    request<User>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+
+  me: () => request<User>('/auth/me'),
+
+  // --- Workspace ---------------------------------------------------------
+
+  getWorkspaces: () => request<Workspace[]>('/workspaces'),
+
+  getWorkspace: (id: string) => request<WorkspaceDetail>(`/workspaces/${id}`),
+
+  createWorkspace: (name: string) =>
+    request<Workspace>('/workspaces', { method: 'POST', body: JSON.stringify({ name }) }),
+
+  renameWorkspace: (id: string, name: string) =>
+    request<Workspace>(`/workspaces/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+
+  deleteWorkspace: (id: string) => request<void>(`/workspaces/${id}`, { method: 'DELETE' }),
+
+  leaveWorkspace: (id: string) => request<void>(`/workspaces/${id}/leave`, { method: 'POST' }),
+
+  // --- Membri e inviti ---------------------------------------------------
+
+  changeMemberRole: (workspaceId: string, userId: string, role: Role) =>
+    request<Member>(`/workspaces/${workspaceId}/members/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    }),
+
+  removeMember: (workspaceId: string, userId: string) =>
+    request<void>(`/workspaces/${workspaceId}/members/${userId}`, { method: 'DELETE' }),
+
+  getInvitations: (workspaceId: string) =>
+    request<Invitation[]>(`/workspaces/${workspaceId}/invitations`),
+
+  createInvitation: (workspaceId: string, email: string, role: Role) =>
+    request<Invitation>(`/workspaces/${workspaceId}/invitations`, {
+      method: 'POST',
+      body: JSON.stringify({ email, role }),
+    }),
+
+  revokeInvitation: (workspaceId: string, id: string) =>
+    request<void>(`/workspaces/${workspaceId}/invitations/${id}`, { method: 'DELETE' }),
+
+  previewInvitation: (token: string) => request<InvitationPreview>(`/invitations/${token}`),
+
+  acceptInvitation: (token: string) =>
+    request<Member>(`/invitations/${token}/accept`, { method: 'POST' }),
+
+  // --- Board -------------------------------------------------------------
+
+  getBoard: (id: string) => request<Board>(`/boards/${id}`),
+
+  createBoard: (workspaceId: string, title: string) =>
+    request<BoardSummary>('/boards', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId, title }),
+    }),
 
   renameBoard: (id: string, title: string) =>
-    request<Board>(`/board/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+    request<BoardSummary>(`/boards/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+
+  deleteBoard: (id: string) => request<void>(`/boards/${id}`, { method: 'DELETE' }),
+
+  // --- Contenuto ---------------------------------------------------------
 
   createList: (boardId: string, title: string) =>
     request<List>('/lists', { method: 'POST', body: JSON.stringify({ boardId, title }) }),
@@ -59,4 +153,25 @@ export const api = {
     }),
 
   deleteCard: (id: string) => request<void>(`/cards/${id}`, { method: 'DELETE' }),
+
+  // --- Discussione -------------------------------------------------------
+
+  getCard: (id: string) => request<CardDetail>(`/cards/${id}`),
+
+  addComment: (cardId: string, body: string) =>
+    request<Comment>(`/cards/${cardId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+
+  deleteComment: (id: string) => request<void>(`/comments/${id}`, { method: 'DELETE' }),
+
+  // --- Attività e notifiche ---------------------------------------------
+
+  getActivity: (workspaceId: string) => request<Activity[]>(`/workspaces/${workspaceId}/activity`),
+
+  getNotifications: () =>
+    request<{ notifications: Notification[]; unread: number }>('/notifications'),
+
+  markNotificationsRead: () => request<void>('/notifications/read', { method: 'POST' }),
 };

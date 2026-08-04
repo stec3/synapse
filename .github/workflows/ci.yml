@@ -1,0 +1,62 @@
+name: CI
+
+# Su ogni push e su ogni pull request verso main: il senso di una CI è
+# scoprire che qualcosa si è rotto prima di accorgersene usando l'app.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  server:
+    name: Server — test
+    runs-on: ubuntu-latest
+
+    env:
+      DATABASE_URL: file:./test.db
+      JWT_SECRET: segreto-di-prova-per-la-ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      # npm ci e non npm install: installa esattamente le versioni del
+      # lock file, così la CI prova le stesse dipendenze che gira il Mac.
+      - run: npm ci
+        working-directory: server
+
+      # Il client Prisma non è versionato: senza questo passo il server non
+      # parte nemmeno, perché db.js richiede una cartella che non esiste.
+      - run: npx prisma generate
+        working-directory: server
+
+      - run: npm test
+        working-directory: server
+
+  client:
+    name: Client — tipi e build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - run: npm ci
+        working-directory: client
+
+      # build esegue anche il controllo dei tipi (tsc --noEmit): un errore di
+      # TypeScript non deve arrivare a main solo perché in locale il server di
+      # sviluppo lo ignorava.
+      - run: npm run build
+        working-directory: client

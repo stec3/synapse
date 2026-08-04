@@ -2,6 +2,7 @@ const express = require('express');
 
 const prisma = require('../db');
 const { HttpError, requireUser } = require('../lib/auth');
+const { record } = require('../lib/activity');
 
 const router = express.Router();
 
@@ -61,6 +62,21 @@ router.post('/:token/accept', requireUser, async (req, res) => {
             data: { acceptedAt: new Date() },
         }),
     ]);
+
+    // Chi era gia' dentro viene avvisato che il workspace ha una persona in
+    // piu': e' l'unico evento di appartenenza che riguarda tutti.
+    const membri = await prisma.membership.findMany({
+        where: { workspaceId: invitation.workspaceId },
+        select: { userId: true },
+    });
+    await record({
+        workspaceId: invitation.workspaceId,
+        actorId: req.user.id,
+        action: 'member:joined',
+        targetTitle: req.user.name,
+        detail: invitation.role,
+        notify: membri.map((membro) => membro.userId),
+    });
 
     res.status(201).json(membership);
 });

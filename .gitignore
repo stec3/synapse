@@ -11,6 +11,8 @@ node_modules/
 # allo schema. Le due righe sotto sono quelle che servono davvero.
 server/dev.db
 server/dev.db-journal
+server/test.db
+server/test.db-journal
 server/prisma/dev.db
 server/prisma/dev.db-journal
 
