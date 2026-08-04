@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "dev": "nodemon index.js",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "admin": "node scripts/admin.js"
   },
   "keywords": [],
   "author": "",

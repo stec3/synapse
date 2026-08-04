@@ -1,5 +1,7 @@
 import type {
   Activity,
+  AdminOverview,
+  AdminUser,
   Board,
   BoardSummary,
   Card,
@@ -174,4 +176,19 @@ export const api = {
     request<{ notifications: Notification[]; unread: number }>('/notifications'),
 
   markNotificationsRead: () => request<void>('/notifications/read', { method: 'POST' }),
+
+  // --- Amministrazione dell'istanza --------------------------------------
+
+  getAdminOverview: () => request<AdminOverview>('/admin'),
+
+  setUserSuspended: (id: string, sospeso: boolean) =>
+    request<AdminUser>(`/admin/utenti/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ sospeso }),
+    }),
+
+  deleteUser: (id: string) =>
+    request<{ eliminato: string; workspaceRimossi: number }>(`/admin/utenti/${id}`, {
+      method: 'DELETE',
+    }),
 };

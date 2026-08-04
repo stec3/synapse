@@ -2,8 +2,25 @@
 <html lang="it">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: installata su iPhone l'app occupa tutto lo schermo,
+         notch compreso, invece di lasciare due bande bianche ai lati. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
     <title>Synapse</title>
+    <meta name="description" content="Gestione progetti collaborativa in tempo reale." />
+
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <!-- iOS ignora le icone del manifest: prende questa. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Colore della barra di sistema quando l'app è installata. Due valori,
+         perché il tema chiaro e quello scuro hanno sfondi diversi. -->
+    <meta name="theme-color" content="#f1f5f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#020617" media="(prefers-color-scheme: dark)" />
+
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Synapse" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
     <div id="root"></div>

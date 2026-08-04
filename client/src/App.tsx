@@ -1,9 +1,10 @@
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 
 import { useAuth } from './lib/auth';
 import { NotificationBell } from './components/NotificationBell';
 import { ThemeToggle } from './components/ThemeToggle';
+import { AdminPage } from './pages/AdminPage';
 import { BoardPage } from './pages/BoardPage';
 import { InvitePage } from './pages/InvitePage';
 import { LoginPage } from './pages/LoginPage';
@@ -44,6 +45,18 @@ function TopBar() {
         Synapse
       </Link>
       <span className="flex-1" />
+      {/* Il collegamento compare solo agli amministratori. Non è la
+          protezione — quella è il 404 del server — ma non ha senso mostrare
+          a tutti una porta che si apre a una persona sola. */}
+      {user.isAdmin && (
+        <Link
+          to="/amministrazione"
+          aria-label="Amministrazione"
+          className="flex items-center text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
+        >
+          <ShieldCheck size={16} />
+        </Link>
+      )}
       <ThemeToggle />
       <NotificationBell />
       <span className="text-slate-500">{user.name}</span>
@@ -89,6 +102,14 @@ export default function App() {
           element={
             <RequireAuth>
               <BoardPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/amministrazione"
+          element={
+            <RequireAuth>
+              <AdminPage />
             </RequireAuth>
           }
         />

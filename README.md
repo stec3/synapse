@@ -16,6 +16,8 @@ Real-time collaborative project management — shared workspaces, Kanban boards,
 - **Activity feed** — what happened in the workspace, in order.
 - **Notifications** — in-app inbox for the things addressed to you: replies on cards you follow, role changes, new members.
 - **Light and dark theme** — follows the system the first time, then remembers your choice.
+- **Installable** — it is a PWA: add it to your home screen from Safari or Chrome and it opens full-screen, with its own icon, like an app.
+- **Admin area** — whoever runs the instance sees every registered user and can suspend or delete them. The grade is granted only from the command line.
 - **Authentication** — bcrypt password hashing and a JWT in an `httpOnly` cookie.
 
 ## Tech stack
@@ -70,6 +72,16 @@ cd client && npm install && npm run dev
 ```
 
 The client runs on `http://localhost:5173` and proxies `/api` and `/ws` to the API on port 4000.
+
+### Becoming an admin
+
+Register normally from the app, then:
+
+```bash
+cd server && npm run admin -- promuovi you@example.com
+```
+
+The other actions are `elenco` (list) and `revoca` (revoke). No route grants this grade: to give it you need access to the server, which is exactly why there is no button anywhere.
 
 ### With Docker
 

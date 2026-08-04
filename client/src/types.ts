@@ -5,6 +5,40 @@ export interface User {
   email: string;
   name: string;
   createdAt: string;
+  /** Amministratore dell'istanza, non di un workspace. Si assegna da riga di comando. */
+  isAdmin?: boolean;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  isAdmin: boolean;
+  disabledAt: string | null;
+  _count: { memberships: number; comments: number };
+}
+
+export interface AdminWorkspace {
+  id: string;
+  name: string;
+  createdAt: string;
+  _count: { members: number; boards: number };
+  members: { user: Pick<User, 'id' | 'name' | 'email'> }[];
+}
+
+export interface AdminOverview {
+  utenti: AdminUser[];
+  workspaces: AdminWorkspace[];
+  totali: {
+    utenti: number;
+    sospesi: number;
+    workspaces: number;
+    board: number;
+    list: number;
+    card: number;
+    comment: number;
+  };
 }
 
 export interface Card {

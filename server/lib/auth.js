@@ -64,10 +64,22 @@ async function loadUser(req, res, next) {
 
     try {
         const { sub } = jwt.verify(token, SECRET);
-        req.user = await prisma.user.findUnique({
+        const user = await prisma.user.findUnique({
             where: { id: sub },
-            select: { id: true, email: true, name: true, createdAt: true },
+            select: {
+                id: true, email: true, name: true, createdAt: true,
+                isAdmin: true, disabledAt: true,
+            },
         });
+
+        // Un account sospeso ha in mano un token ancora valido per giorni: se
+        // ci si limitasse a impedire il prossimo accesso, resterebbe dentro
+        // fino alla scadenza. Il controllo va qui, a ogni richiesta.
+        if (user && !user.disabledAt) {
+            req.user = user;
+        } else if (user) {
+            clearToken(res);
+        }
     } catch {
         // Token scaduto o manomesso: si prosegue da anonimi e si toglie il
         // cookie, cosi' il browser smette di rimandarlo a ogni richiesta.
@@ -79,6 +91,20 @@ async function loadUser(req, res, next) {
 /** Blocca chi non ha fatto accesso. */
 function requireUser(req, res, next) {
     if (!req.user) return next(new HttpError(401, 'Devi accedere.'));
+    next();
+}
+
+/**
+ * Blocca chi non amministra l'istanza.
+ *
+ * E' un livello diverso dai ruoli dei workspace: quelli dicono cosa puoi fare
+ * dentro uno spazio condiviso, questo dice che gestisci il server. Risponde
+ * 404 e non 403 per la stessa ragione dei workspace: a chi non e'
+ * amministratore non serve sapere che esiste un'area di amministrazione.
+ */
+function requireAdmin(req, res, next) {
+    if (!req.user) return next(new HttpError(401, 'Devi accedere.'));
+    if (!req.user.isAdmin) return next(new HttpError(404, 'Non trovato.'));
     next();
 }
 
@@ -128,5 +154,6 @@ module.exports = {
     clearToken,
     loadUser,
     requireUser,
+    requireAdmin,
     requirePermission,
 };

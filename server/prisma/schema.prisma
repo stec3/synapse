@@ -34,6 +34,16 @@ model User {
   passwordHash String
   createdAt    DateTime @default(now())
 
+  // Amministratore dell'istanza, non di un workspace: vede tutti gli iscritti
+  // e puo' sospenderli. Si assegna solo da riga di comando (npm run admin),
+  // mai dall'interfaccia: un pulsante "rendimi amministratore" sarebbe
+  // esattamente il buco che questo flag dovrebbe proteggere.
+  isAdmin Boolean @default(false)
+
+  // Account sospeso: il record resta (i suoi commenti e le sue card hanno
+  // senso solo se l'autore esiste ancora) ma non puo' piu' entrare.
+  disabledAt DateTime?
+
   memberships   Membership[]
   invitesSent   Invitation[]   @relation("InvitedBy")
   comments      Comment[]

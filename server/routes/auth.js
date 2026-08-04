@@ -8,7 +8,7 @@ const validate = require('../lib/validate');
 
 const router = express.Router();
 
-const publicUser = { id: true, email: true, name: true, createdAt: true };
+const publicUser = { id: true, email: true, name: true, createdAt: true, isAdmin: true };
 
 // POST /api/auth/register — crea l'account e apre subito la sessione.
 router.post('/register', async (req, res) => {
@@ -43,8 +43,19 @@ router.post('/login', async (req, res) => {
     const ok = user && (await verifyPassword(password, user.passwordHash));
     if (!ok) throw new HttpError(401, 'Email o password non corretti.');
 
+    // La sospensione si dice apertamente: chi ha la password giusta merita di
+    // sapere che l'account esiste ma e' stato bloccato, invece di credere di
+    // sbagliare a digitare.
+    if (user.disabledAt) throw new HttpError(403, 'Questo account è stato sospeso.');
+
     issueToken(res, user);
-    res.json({ id: user.id, email: user.email, name: user.name, createdAt: user.createdAt });
+    res.json({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        createdAt: user.createdAt,
+        isAdmin: user.isAdmin,
+    });
 });
 
 // POST /api/auth/logout

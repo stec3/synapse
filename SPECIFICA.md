@@ -46,6 +46,16 @@ Due decisioni da non rovesciare senza motivo:
 
 Nessuno può cambiare il proprio ruolo, nessuno può toccare un membro di grado pari o superiore al proprio, e solo un owner può nominare un altro owner. L'ultimo owner non può abbandonare il workspace: resterebbe uno spazio che nessuno può amministrare.
 
+## L'amministratore dell'istanza
+
+`isAdmin` sull'utente è un livello **diverso** dai ruoli dei workspace: quelli dicono cosa puoi fare dentro uno spazio condiviso, questo dice che gestisci il server. Vede tutti gli iscritti, li sospende, li elimina.
+
+**Si assegna solo da riga di comando** (`npm run admin -- promuovi email`), e non esiste nessuna rotta che lo cambi. Un endpoint capace di dare il grado di amministratore sarebbe il bersaglio più prezioso dell'applicazione, e nessuna quantità di controlli lo renderebbe sicuro quanto la sua assenza. Questa è una regola da non rovesciare.
+
+Tre limiti che valgono sempre: nessuno amministra sé stesso (ci si chiuderebbe fuori), un amministratore non tocca un altro amministratore dall'interfaccia, e a chi non è amministratore l'area risponde **404** — non deve sapere che esiste.
+
+Sospendere non cancella: il record resta, perché i commenti e le card di una persona hanno senso solo finché l'autore esiste. Ma il controllo su `disabledAt` sta in `loadUser`, cioè **a ogni richiesta**: un token già emesso vale per giorni, e limitarsi a bloccare il prossimo accesso lascerebbe dentro il sospeso fino alla scadenza.
+
 ## Gli inviti
 
 Token da `crypto.randomBytes` (mai `Math.random`: un invito indovinabile è un ingresso libero), scadenza a sette giorni, **nominativi** — girare il link a un altro indirizzo non funziona — e consumati al primo uso.

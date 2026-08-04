@@ -16,6 +16,8 @@ Gestione progetti collaborativa in tempo reale: workspace condivisi, board in st
 - **Registro attività** — cosa è successo nel workspace, in ordine di tempo.
 - **Notifiche** — posta in arrivo dentro l'app per le cose che ti riguardano: risposte sulle card che segui, cambi di ruolo, nuovi membri.
 - **Tema chiaro e scuro** — la prima volta segue il sistema, poi ricorda la tua scelta.
+- **Installabile** — è una PWA: da Safari o Chrome la aggiungi alla home e si apre a schermo pieno, con la sua icona, come un'app.
+- **Area di amministrazione** — chi gestisce l'istanza vede tutti gli iscritti, li sospende o li elimina. Il grado si assegna solo da riga di comando.
 - **Autenticazione** — password protette con bcrypt e JWT dentro un cookie `httpOnly`.
 
 ## Stack
@@ -70,6 +72,16 @@ cd client && npm install && npm run dev
 ```
 
 Il client gira su `http://localhost:5173` e inoltra `/api` e `/ws` all'API sulla porta 4000.
+
+### Diventare amministratore
+
+Registrati normalmente dall'app, poi:
+
+```bash
+cd server && npm run admin -- promuovi tu@esempio.it
+```
+
+Le altre azioni sono `elenco` e `revoca`. Non esiste nessuna rotta che assegni questo grado: per darlo bisogna avere accesso al server, ed è il motivo per cui non c'è un pulsante da nessuna parte.
 
 ### Con Docker
 
